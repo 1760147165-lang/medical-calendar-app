@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>慢病用药小管家 - 问诊与日历一体化系统</title>
+  <style>
+    /* 全局样式 */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #f5f5f7;
+      color: #1c1c1e;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: white;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(104, 67, 67, 0.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: #007AFF;
+      margin-bottom: 30px;
+    }
+
+    /* 对话框样式 */
+    .chat-container {
+      height: 400px;
+      overflow-y: auto;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      background-color: #f9f9fb;
+    }
+
+    .message {
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .user-message {
+      align-self: flex-end;
+      background-color: #e0e0e0;
+      padding: 12px 16px;
+      border-radius: 12px 12px 0 12px;
+      max-width: 70%;
+      word-wrap: break-word;
+    }
+
+    .ai-message {
+      align-self: flex-start;
+      background-color: #e6f4ff;
+      padding: 12px 16px;
+      border-radius: 12px 12px 12px 0;
+      max-width: 70%;
+      word-wrap: break-word;
+    }
+
+    .ai-message strong {
+      color: #007AFF;
+    }
+
+    /* 药品卡片 */
+    .medication-card {
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 12px 0;
+      background-color: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .category {
+      font-size: 12px;
+      color: #007AFF;
+      background-color: #e6f4ff;
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+
+    .card-body {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #555;
+    }
+
+    .buy-btn {
+      background-color: #007AFF;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+      width: 100%;
+    }
+
+    .buy-btn:hover {
+      background-color: #0066cc;
+    }
+    
+    .typing-indicator {
+      color: #007AFF;
+      font-style: italic;
+      padding: 10px;
+    }
+    
+    /* 日历样式 */
+    .calendar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .month-year {
+      font-size: 24px;
+      font-weight: bold;
+      color: #1c1c1e;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav-button {
+      background-color: #f0f0f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 32px;
+      color: #1c1c1e;
+    }
+
+    .nav-button:hover {
+      background-color: #e0e0e0;
+    }
+
+    /* 日历主体 */
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 1px;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .day-header {
+      background-color: #f9f9fb;
+      padding: 12px;
+      text-align: center;
+      font-weight: bold;
+      color: #1c1c1e;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .day-cell {
+      min-height: 120px;
+      position: relative;
+      background-color: white;
+      border-right: 1px solid #e0e0e0;
+      border-bottom: 1px solid #e0e0e0;
+      cursor: pointer;
+    }
+
+    .day-cell:hover {
+      background-color: #f9f9f9;
+    }
+
+    .event {
+      position: relative;
+      background-color: #007AFF;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      margin: 2px 4px;
+      z-index: 2;
+      transition: transform 0.1s ease;
+    }
+
+    .event.medication {
+      background-color: #FF9500;
+    }
+
+    .event.appointment {
+      background-color: #34C759;
+    }
+
+    .event:hover {
+      transform: scale(1.05);
+    }
+
+    .event-title {
+      font-weight: bold;
+    }
+
+    .event-note {
+      font-size: 10px;
+      opacity: 0.9;
+    }
+
+    /* 模态框 */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background-color: white;
+      padding: 20px;
+      border-radius: 12px;
+      width: 400px;
+      max-width: 90vw;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      position: relative;
+    }
+
+    .modal-title {
+      margin-bottom: 16px;
+      font-size: 18px;
+      color: #1c1c1e;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+      color: #555;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="time"],
+    select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    button {
+      background-color: #007AFF;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+
+    button:hover {
+      background-color: #0066cc;
+    }
+
+    .cancel-btn {
+      background-color: #8e8e93;
+    }
+
+    .cancel-btn:hover {
+      background-color: #6e6e73;
+    }
+
+    .close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      font-size: 20px;
+      cursor: pointer;
+      color: #555;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-group > button {
+      flex: 1;
+    }
+
+    .event-details {
+      margin-top: 10px;
+      padding: 10px;
+      background-color: #f9f9f9;
+      border-radius: 8px;
+    }
+
+    .event-actions {
+      margin-top: 15px;
+      display: flex;
+      gap: 10px;
+    }
+    
+    .event-actions > button {
+      flex: 1;
+    }
+    
+    .loading {
+      text-align: center;
+      padding: 20px;
+    }
+    
+    .times-per-day-container {
+      display: none;
+      margin-top: 10px;
+    }
+    
+    .time-input-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    
+    .time-input-row input {
+      flex: 1;
+    }
+    
+    .remove-time-btn {
+      margin-left: 8px;
+      padding: 5px 10px;
+      background-color: #ff3b30;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .add-time-btn {
+      width: 100%;
+      background-color: #f0f0f0;
+      color: #1c1c1e;
+      margin-top: 5px;
+    }
+    
+    .add-time-btn:hover {
+      background-color: #e0e0e0;
+    }
+    
+    /* 分页导航 */
+    .tabs {
+      display: flex;
+      margin-bottom: 20px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-right: 10px;
+    }
+    
+    .tab.active {
+      border-bottom: 3px solid #007AFF;
+      color: #007AFF;
+      font-weight: bold;
+    }
+    
+    .tab-content {
+      display: none;
+    }
+    
+    .tab-content.active {
+      display: block;
+    }
+    
+    /* 提醒弹窗样式 */
+    .alert-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .alert-content {
+      background-color: white;
+      padding: 20px;
+      border-radius: 12px;
+      width: 400px;
+      max-width: 90vw;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      text-align: center;
+    }
+    
+    .alert-actions {
+      margin-top: 15px;
+      display: flex;
+      gap: 10px;
+    }
+    
+    .alert-actions > button {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>慢病用药小管家 - 问诊与日历一体化系统</h1>
+
+    <!-- 分页导航 -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('consultation')">智能问诊</div>
+      <div class="tab" onclick="switchTab('calendar')">用药日历</div>
+    </div>
+
+    <!-- 问诊模块 -->
+    <div id="consultation" class="tab-content active">
+      <!-- 对话框 -->
+      <div class="chat-container" id="chatContainer">
+        <div class="message ai-message">
+          👋 您好，我是 Dr. Care。请告诉我您的主要不适？
+        </div>
+      </div>
+
+      <!-- 用户输入框 -->
+      <div style="margin-bottom: 20px;">
+        <input type="text" id="userInput" placeholder="请输入您的症状描述..." style="width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px;" onkeypress="handleKeyPress(event)" />
+        <button onclick="sendMessage()" style="background-color: #007AFF; color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin-top: 8px;">发送</button>
+      </div>
+
+      <!-- 药品推荐卡片 -->
+      <div id="medicationRecommendations">
+        <!-- 药品卡片将在这里动态生成 -->
+      </div>
+    </div>
+
+    <!-- 日历模块 -->
+    <div id="calendar" class="tab-content">
+      <!-- 日历头部 -->
+      <div class="calendar-header">
+        <div class="month-year" id="current-month-year">2026年4月</div>
+        <div class="nav-buttons">
+          <button class="nav-button" onclick="prevMonth()">&lt;</button>
+          <button class="nav-button" onclick="nextMonth()">&gt;</button>
+          <button class="nav-button" onclick="showToday()">今天</button>
+          <button class="nav-button" onclick="testReminder()" style="background-color: #FF9500; color: white;">测试提醒</button>
+        </div>
+      </div>
+
+      <!-- 日历网格 -->
+      <div class="calendar-grid" id="calendar-grid">
+        <!-- 动态生成日历内容 -->
+        <div class="loading" id="loading">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建日程模态框 -->
+  <div id="scheduleModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeScheduleModal()">&times;</span>
+      <h2 class="modal-title">创建新日程</h2>
+      
+      <div class="form-group">
+        <label for="scheduleType">日程类型</label>
+        <select id="scheduleType" onchange="toggleScheduleForm()">
+          <option value="medication">用药日程</option>
+          <option value="appointment">复诊日程</option>
+        </select>
+      </div>
+      
+      <div id="medication-form">
+        <div class="form-group">
+          <label for="medicineName">药品名称</label>
+          <input type="text" id="medicineName" placeholder="例如：阿司匹林">
+        </div>
+        <div class="form-group">
+          <label for="medicationTime">服药时间</label>
+          <input type="time" id="medicationTime" value="08:00">
+        </div>
+        <div class="form-group">
+          <label for="frequency">用药频率</label>
+          <select id="frequency" onchange="toggleTimesPerDay()">
+            <option value="once">仅一次</option>
+            <option value="daily">每天</option>
+            <option value="every2days">每两天一次</option>
+            <option value="every3days">每三天一次</option>
+            <option value="weekly">每周同一天</option>
+            <option value="times_per_day">一天多次</option>
+          </select>
+        </div>
+        <div id="times-per-day-container" class="times-per-day-container">
+          <div id="time-inputs-container">
+            <div class="time-input-row">
+              <input type="time" class="med-time-input" value="08:00">
+              <button type="button" class="remove-time-btn" onclick="removeTimeInput(this)" style="display:none;">-</button>
+            </div>
+          </div>
+          <button type="button" class="add-time-btn" onclick="addTimeInput()">+ 添加另一个时间</button>
+        </div>
+        <div class="form-group">
+          <label for="startDate">开始日期</label>
+          <input type="date" id="startDate">
+        </div>
+        <div class="form-group">
+          <label for="endDate">结束日期</label>
+          <input type="date" id="endDate">
+        </div>
+        <div class="form-group">
+          <label for="notes">备注</label>
+          <input type="text" id="notes" placeholder="例如：饭后服用">
+        </div>
+      </div>
+      
+      <div id="appointment-form" style="display: none;">
+        <div class="form-group">
+          <label for="appointmentDate">复诊日期</label>
+          <input type="date" id="appointmentDate">
+        </div>
+        <div class="form-group">
+          <label for="appointmentTime">复诊时间</label>
+          <input type="time" id="appointmentTime" value="09:00">
+        </div>
+        <div class="form-group">
+          <label for="appointmentNotes">备注</label>
+          <input type="text" id="appointmentNotes" placeholder="例如：带检查报告">
+        </div>
+      </div>
+      
+      <div class="btn-group">
+        <button onclick="saveSchedule()">保存日程</button>
+        <button class="cancel-btn" onclick="closeScheduleModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 查看日程详情模态框 -->
+  <div id="viewEventModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeViewEventModal()">&times;</span>
+      <h2 class="modal-title">日程详情</h2>
+      <div id="eventDetails"></div>
+      <div class="event-actions">
+        <button onclick="editEvent()" style="background-color: #34C759;">编辑</button>
+        <button onclick="deleteEvent()" style="background-color: #FF3B30;">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 用药提醒弹窗 -->
+  <div id="medicationAlertModal" class="alert-modal">
+    <div class="alert-content">
+      <h3>用药提醒</h3>
+      <p id="alertMessage">是时候服药了！</p>
+      <div class="alert-actions">
+        <button onclick="dismissAlert()">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 当前显示的月份
+    let currentDate = new Date(2026, 3, 1); // 2026年4月
+    let allEvents = [];
+    let selectedDate = null;
+    let selectedEvent = null;
+    let reminderInterval = null;
+
+    // 初始化日历
+    async function initCalendar() {
+      await loadEvents();
+      renderCalendar(currentDate);
+      startReminderCheck();
+    }
+
+    // 从本地存储加载事件
+    async function loadEvents() {
+      try {
+        // 尝试从localStorage加载数据
+        const storedEvents = localStorage.getItem('calendarEvents');
+        if (storedEvents) {
+          allEvents = JSON.parse(storedEvents);
+        } else {
+          // 初始化一些示例数据
+          allEvents = [
+            {
+              id: 'med_1',
+              type: 'medication',
+              title: '降压药',
+              times: ['08:00', '20:00'], // 支持多个时间
+              frequency: 'daily',
+              notes: '早晚饭后服用',
+              startDate: '2026-04-01',
+              endDate: '2026-04-30'
+            },
+            {
+              id: 'app_1',
+              type: 'appointment',
+              title: '复诊',
+              date: '2026-04-30',
+              time: '10:30',
+              notes: '带检查报告'
+            }
+          ];
+          localStorage.setItem('calendarEvents', JSON.stringify(allEvents));
+        }
+      } catch (error) {
+        console.error('加载事件失败:', error);
+        allEvents = [];
+      }
+      document.getElementById('loading').style.display = 'none';
+    }
+
+    // 保存事件到本地存储
+    function saveEventsToStorage() {
+      localStorage.setItem('calendarEvents', JSON.stringify(allEvents));
+    }
+
+    // 渲染日历
+    function renderCalendar(date) {
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      
+      // 更新标题
+      document.getElementById('current-month-year').textContent = `${year}年${month + 1}月`;
+      
+      // 获取该月第一天和最后一天
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      
+      // 获取该月第一天是周几（0为周日）
+      const startDay = firstDay.getDay();
+      
+      // 获取该月天数
+      const daysInMonth = lastDay.getDate();
+      
+      // 创建日历网格
+      const calendarGrid = document.getElementById('calendar-grid');
+      calendarGrid.innerHTML = '';
+      
+      // 添加星期标题
+      const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      for (let i = 0; i < 7; i++) {
+        const dayHeader = document.createElement('div');
+        dayHeader.className = 'day-header';
+        dayHeader.textContent = weekdays[i];
+        calendarGrid.appendChild(dayHeader);
+      }
+      
+      // 添加空白单元格（如果该月第一天不是周日）
+      for (let i = 0; i < startDay; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'day-cell';
+        calendarGrid.appendChild(emptyCell);
+      }
+      
+      // 添加日期单元格
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateObj = new Date(year, month, day);
+        const dayStr = formatDate(dateObj);
+        
+        const dayCell = document.createElement('div');
+        dayCell.className = 'day-cell';
+        dayCell.dataset.date = dayStr;
+        
+        // 添加日期头部信息
+        const dayHeader = document.createElement('div');
+        dayHeader.className = 'day-header';
+        dayHeader.textContent = `${day} ${weekdays[dateObj.getDay()]}`;
+        dayCell.appendChild(dayHeader);
+        
+        // 添加点击事件
+        dayCell.addEventListener('click', () => {
+          selectedDate = dayStr;
+          openScheduleModal();
+        });
+        
+        // 添加已有的事件
+        const eventsForDay = allEvents.filter(event => {
+          if (event.type === 'medication') {
+            // 处理重复用药逻辑
+            if (event.frequency === 'once') {
+              return event.startDate === dayStr;
+            } else if (event.frequency === 'daily') {
+              return isDateInRange(dayStr, event.startDate, event.endDate);
+            } else if (event.frequency === 'every2days') {
+              return isDateInRange(dayStr, event.startDate, event.endDate) && 
+                     isEveryNDays(dayStr, event.startDate, 2);
+            } else if (event.frequency === 'every3days') {
+              return isDateInRange(dayStr, event.startDate, event.endDate) && 
+                     isEveryNDays(dayStr, event.startDate, 3);
+            } else if (event.frequency === 'weekly') {
+              return isDateInRange(dayStr, event.startDate, event.endDate) && 
+                     isSameWeekday(dayStr, event.startDate);
+            } else if (event.frequency === 'times_per_day') {
+              // 一天多次的逻辑：每天都在范围内
+              return isDateInRange(dayStr, event.startDate, event.endDate);
+            }
+          } else if (event.type === 'appointment') {
+            return event.date === dayStr;
+          }
+          return false;
+        });
+        
+        // 为一天多次的用药事件添加多个事件元素
+        eventsForDay.forEach(event => {
+          if (event.type === 'medication' && event.frequency === 'times_per_day') {
+            // 对于一天多次的用药，为每个时间点创建一个事件
+            if (event.times && event.times.length > 0) {
+                event.times.forEach((time, index) => {
+                  const eventDiv = document.createElement('div');
+                  eventDiv.className = `event ${event.type}`;
+                  eventDiv.dataset.id = `${event.id}_${index}`; // 为每个时间点创建唯一ID
+                  
+                  eventDiv.innerHTML = `
+                    <div class="event-title">${event.title}</div>
+                    <div class="event-note">${time}</div>
+                  `;
+                  
+                  // 添加点击事件查看详细信息
+                  eventDiv.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectedEvent = event;
+                    showEventDetails(event);
+                  });
+                  
+                  dayCell.appendChild(eventDiv);
+                });
+            }
+          } else {
+            // 对于其他类型的事件，使用原来的逻辑
+            const eventDiv = document.createElement('div');
+            eventDiv.className = `event ${event.type}`;
+            eventDiv.dataset.id = event.id;
+            
+            // 获取时间显示，兼容旧数据或单时间数据
+            let timeDisplay = event.time || '';
+            if (event.type === 'medication' && event.times && event.times.length > 0) {
+              timeDisplay = event.times.join(', ');
+            }
+            
+            eventDiv.innerHTML = `
+              <div class="event-title">${event.title}</div>
+              <div class="event-note">${timeDisplay}</div>
+            `;
+            
+            // 添加点击事件查看详细信息
+            eventDiv.addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectedEvent = event;
+              showEventDetails(event);
+            });
+            
+            dayCell.appendChild(eventDiv);
+          }
+        });
+        
+        calendarGrid.appendChild(dayCell);
+      }
+    }
+
+    // 添加时间输入框
+    function addTimeInput() {
+      const container = document.getElementById('time-inputs-container');
+      const newRow = document.createElement('div');
+      newRow.className = 'time-input-row';
+      
+      // 设置默认时间为当前时间之后的整点或简单默认值
+      const defaultTime = "12:00";
+      
+      newRow.innerHTML = `
+        <input type="time" class="med-time-input" value="${defaultTime}">
+        <button type="button" class="remove-time-btn" onclick="removeTimeInput(this)">-</button>
+      `;
+      
+      container.appendChild(newRow);
+      
+      // 显示删除按钮（至少有两个时间输入框时才显示删除按钮）
+      updateTimeInputControls();
+    }
+
+    // 移除时间输入框
+    function removeTimeInput(button) {
+      const container = document.getElementById('time-inputs-container');
+      const rows = container.querySelectorAll('.time-input-row');
+      
+      if (rows.length > 1) {
+        button.parentElement.remove();
+        updateTimeInputControls();
+      }
+    }
+
+    // 更新时间输入控件的显示状态
+    function updateTimeInputControls() {
+      const container = document.getElementById('time-inputs-container');
+      const rows = container.querySelectorAll('.time-input-row');
+      
+      rows.forEach((row, index) => {
+        const removeBtn = row.querySelector('.remove-time-btn');
+        if (rows.length > 1) {
+          removeBtn.style.display = 'inline-block';
+        } else {
+          removeBtn.style.display = 'none';
+        }
+      });
+    }
+
+    // 格式化日期为 YYYY-MM-DD
+    function formatDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    // 检查日期是否在范围内
+    function isDateInRange(checkDate, startDate, endDate) {
+      return checkDate >= startDate && checkDate <= endDate;
+    }
+
+    // 检查是否是每隔N天
+    function isEveryNDays(checkDate, startDate, n) {
+      const check = new Date(checkDate);
+      const start = new Date(startDate);
+      const diffTime = Math.abs(check - start);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      return diffDays % n === 0;
+    }
+
+    // 检查是否是相同的星期几
+    function isSameWeekday(checkDate, startDate) {
+      const check = new Date(checkDate);
+      const start = new Date(startDate);
+      return check.getDay() === start.getDay();
+    }
+
+    // 切换日程表单
+    function toggleScheduleForm() {
+      const scheduleType = document.getElementById('scheduleType').value;
+      const medicationForm = document.getElementById('medication-form');
+      const appointmentForm = document.getElementById('appointment-form');
+      
+      if (scheduleType === 'medication') {
+        medicationForm.style.display = 'block';
+        appointmentForm.style.display = 'none';
+        
+        // 设置默认开始和结束日期为当前选中日期
+        document.getElementById('startDate').value = selectedDate;
+        document.getElementById('endDate').value = selectedDate;
+      } else {
+        medicationForm.style.display = 'none';
+        appointmentForm.style.display = 'block';
+        
+        // 设置默认日期为当前选中日期
+        document.getElementById('appointmentDate').value = selectedDate;
+      }
+    }
+
+    // 切换显示"一天几次"容器
+    function toggleTimesPerDay() {
+      const frequency = document.getElementById('frequency').value;
+      const container = document.getElementById('times-per-day-container');
+      const medicationTimeInput = document.getElementById('medicationTime');
+      
+      if (frequency === 'times_per_day') {
+        container.style.display = 'block';
+        medicationTimeInput.style.display = 'none';
+      } else {
+        container.style.display = 'none';
+        medicationTimeInput.style.display = 'block';
+      }
+    }
+
+    // 打开创建日程模态框
+    function openScheduleModal() {
+      document.getElementById('scheduleType').value = 'medication';
+      toggleScheduleForm();
+      document.getElementById('scheduleModal').style.display = 'flex';
+      
+      // 重置时间输入控件
+      updateTimeInputControls();
+    }
+
+    // 关闭创建日程模态框
+    function closeScheduleModal() {
+      document.getElementById('scheduleModal').style.display = 'none';
+    }
+
+    // 显示日程详情
+    function showEventDetails(event) {
+      const eventDetails = document.getElementById('eventDetails');
+      
+      if (event.type === 'medication') {
+        let frequencyText = getFrequencyText(event.frequency);
+        let timeDisplay = '';
+        
+        if (event.frequency === 'times_per_day' && event.times) {
+          timeDisplay = event.times.join(', ');
+          frequencyText += `（${event.times.length}次/天：${timeDisplay}）`;
+        } else if (event.time) {
+          timeDisplay = event.time;
+        } else if (event.times) {
+          timeDisplay = event.times.join(', ');
+        }
+        
+        eventDetails.innerHTML = `
+          <div class="event-details">
+            <p><strong>类型：</strong>${event.title.includes('药') ? '用药日程' : '医疗提醒'}</p>
+            <p><strong>药品名称：</strong>${event.title}</p>
+            <p><strong>时间：</strong>${timeDisplay}</p>
+            <p><strong>频率：</strong>${frequencyText}</p>
+            <p><strong>备注：</strong>${event.notes || '无'}</p>
+            <p><strong>日期范围：</strong>${event.startDate} 至 ${event.endDate}</p>
+          </div>
+        `;
+      } else {
+        eventDetails.innerHTML = `
+          <div class="event-details">
+            <p><strong>类型：</strong>复诊日程</p>
+            <p><strong>日期：</strong>${event.date}</p>
+            <p><strong>时间：</strong>${event.time}</p>
+            <p><strong>备注：</strong>${event.notes || '无'}</p>
+          </div>
+        `;
+      }
+      
+      document.getElementById('viewEventModal').style.display = 'flex';
+    }
+
+    // 获取频率文本
+    function getFrequencyText(freq) {
+      switch(freq) {
+        case 'once': return '仅一次';
+        case 'daily': return '每天';
+        case 'every2days': return '每两天一次';
+        case 'every3days': return '每三天一次';
+        case 'weekly': return '每周同一天';
+        case 'times_per_day': return '一天多次';
+        default: return '未知';
+      }
+    }
+
+    // 关闭查看日程详情模态框
+    function closeViewEventModal() {
+      document.getElementById('viewEventModal').style.display = 'none';
+    }
+
+    // 上一个月
+    function prevMonth() {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      renderCalendar(currentDate);
+    }
+
+    // 下一个月
+    function nextMonth() {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      renderCalendar(currentDate);
+    }
+
+    // 回到今天
+    function showToday() {
+      currentDate = new Date(2026, 3, 29); // 2026年4月29日
+      renderCalendar(currentDate);
+    }
+
+    // 保存日程
+    async function saveSchedule() {
+      const scheduleType = document.getElementById('scheduleType').value;
+      
+      if (scheduleType === 'medication') {
+        // 处理用药日程
+        const medicineName = document.getElementById('medicineName').value.trim();
+        const frequency = document.getElementById('frequency').value;
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+
+        if (!medicineName || !startDate || !endDate) {
+          alert('请填写所有必填字段');
+          return;
+        }
+        
+        const newEvent = {
+          id: 'med_' + Date.now().toString(),
+          type: 'medication',
+          title: medicineName,
+          frequency: frequency,
+          notes: document.getElementById('notes').value.trim(),
+          startDate: startDate,
+          endDate: endDate
+        };
+        
+        // 根据频率类型收集时间信息
+        if (frequency === 'times_per_day') {
+          // 获取所有时间输入值
+          const timeInputs = document.querySelectorAll('#time-inputs-container .med-time-input');
+          newEvent.times = Array.from(timeInputs).map(input => input.value);
+          
+          // 确保至少有一个时间点
+          if (newEvent.times.length === 0) {
+            alert('请至少设置一个服药时间');
+            return;
+          }
+        } else {
+          // 对于其他频率，使用主要时间输入框
+          const mainTimeInput = document.getElementById('medicationTime');
+          if (mainTimeInput && mainTimeInput.value) {
+            newEvent.time = mainTimeInput.value;
+          } else {
+            newEvent.time = '08:00'; // 默认时间
+          }
+        }
+        
+        allEvents.push(newEvent);
+        saveEventsToStorage(); // 保存到本地存储
+        
+        renderCalendar(currentDate); // 重新渲染日历
+        closeScheduleModal();
+      } else {
+        // 处理复诊日程
+        const appointmentDate = document.getElementById('appointmentDate').value;
+        const appointmentTime = document.getElementById('appointmentTime').value;
+        const appointmentNotes = document.getElementById('appointmentNotes').value.trim();
+        
+        if (!appointmentDate) {
+          alert('请选择复诊日期');
+          return;
+        }
+        
+        const newEvent = {
+          id: 'app_' + Date.now().toString(),
+          type: 'appointment',
+          title: '复诊',
+          date: appointmentDate,
+          time: appointmentTime,
+          notes: appointmentNotes
+        };
+        
+        allEvents.push(newEvent);
+        saveEventsToStorage(); // 保存到本地存储
+        
+        renderCalendar(currentDate); // 重新渲染日历
+        closeScheduleModal();
+      }
+    }
+
+    // 编辑事件
+    function editEvent() {
+      closeViewEventModal();
+      document.getElementById('scheduleModal').style.display = 'flex';
+      
+      // 填充编辑表单
+      if (selectedEvent.type === 'medication') {
+        document.getElementById('scheduleType').value = 'medication';
+        document.getElementById('medicineName').value = selectedEvent.title;
+        document.getElementById('frequency').value = selectedEvent.frequency;
+        document.getElementById('startDate').value = selectedEvent.startDate;
+        document.getElementById('endDate').value = selectedEvent.endDate;
+        document.getElementById('notes').value = selectedEvent.notes || '';
+        
+        // 处理时间
+        if (selectedEvent.frequency === 'times_per_day') {
+          document.getElementById('medicationTime').value = selectedEvent.time || '08:00';
+          document.getElementById('times-per-day-container').style.display = 'block';
+          
+          // 清空现有时间输入
+          const container = document.getElementById('time-inputs-container');
+          container.innerHTML = '';
+          
+          // 添加时间输入
+          if (selectedEvent.times && selectedEvent.times.length > 0) {
+            selectedEvent.times.forEach((time, index) => {
+              const newRow = document.createElement('div');
+              newRow.className = 'time-input-row';
+              
+              newRow.innerHTML = `
+                <input type="time" class="med-time-input" value="${time}">
+                <button type="button" class="remove-time-btn" onclick="removeTimeInput(this)">${index > 0 ? '-' : ''}</button>
+              `;
+              
+              container.appendChild(newRow);
+            });
+          } else {
+            const newRow = document.createElement('div');
+            newRow.className = 'time-input-row';
+            
+            newRow.innerHTML = `
+              <input type="time" class="med-time-input" value="${selectedEvent.time || '08:00'}">
+              <button type="button" class="remove-time-btn" onclick="removeTimeInput(this)" style="display:none;">-</button>
+            `;
+            
+            container.appendChild(newRow);
+          }
+        } else {
+          document.getElementById('medicationTime').value = selectedEvent.time || '08:00';
+          document.getElementById('times-per-day-container').style.display = 'none';
+        }
+        
+        toggleScheduleForm();
+        toggleTimesPerDay();
+      } else {
+        document.getElementById('scheduleType').value = 'appointment';
+        document.getElementById('appointmentDate').value = selectedEvent.date;
+        document.getElementById('appointmentTime').value = selectedEvent.time;
+        document.getElementById('appointmentNotes').value = selectedEvent.notes || '';
+        
+        toggleScheduleForm();
+      }
+      
+      // 重置时间输入控件
+      updateTimeInputControls();
+    }
+
+    // 删除事件
+    async function deleteEvent() {
+      if (!confirm('确定要删除这个日程吗？')) {
+        return;
+      }
+      
+      // 从数组中移除事件
+      allEvents = allEvents.filter(event => event.id !== selectedEvent.id);
+      saveEventsToStorage(); // 保存到本地存储
+      
+      renderCalendar(currentDate); // 重新渲染日历
+      closeViewEventModal();
+    }
+
+    // 切换标签页
+    function switchTab(tabName) {
+      // 隐藏所有标签内容
+      const tabContents = document.getElementsByClassName('tab-content');
+      for (let i = 0; i < tabContents.length; i++) {
+        tabContents[i].classList.remove('active');
+      }
+      
+      // 移除所有标签的激活状态
+      const tabs = document.getElementsByClassName('tab');
+      for (let i = 0; i < tabs.length; i++) {
+        tabs[i].classList.remove('active');
+      }
+      
+      // 显示选定的标签内容
+      document.getElementById(tabName).classList.add('active');
+      
+      // 激活选定的标签
+      event.target.classList.add('active');
+      
+      // 如果切换到日历标签，重新渲染日历
+      if (tabName === 'calendar') {
+        renderCalendar(currentDate);
+      }
+    }
+
+    // 发送消息
+    async function sendMessage() {
+      const userInput = document.getElementById('userInput').value.trim();
+      if (!userInput) return;
+
+      const chatContainer = document.getElementById('chatContainer');
+      
+      // 添加用户消息
+      const userMessage = document.createElement('div');
+      userMessage.className = 'message user-message';
+      userMessage.textContent = userInput;
+      chatContainer.appendChild(userMessage);
+
+      // 清空输入框
+      document.getElementById('userInput').value = '';
+
+      // 滚动到底部
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      // 显示正在思考指示器
+      const typingIndicator = document.createElement('div');
+      typingIndicator.className = 'message ai-message typing-indicator';
+      typingIndicator.id = 'typingIndicator';
+      typingIndicator.textContent = 'Dr. Care 正在思考中...';
+      chatContainer.appendChild(typingIndicator);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      try {
+        // 调用后端API
+        const response = await fetch('/api/qwen', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            prompt: `你是Dr. Care，一位专业医生。用户告诉你他们的症状：${userInput}。请根据症状给出专业的医学建议，如果涉及用药，请提供药品名称、用法用量和注意事项。如果是慢性病，建议制定用药计划和复诊提醒。`
+          })
+        });
+
+        const data = await response.json();
+
+        // 移除正在思考指示器
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) {
+          indicator.remove();
+        }
+
+        // 创建AI回复
+        const aiMessage = document.createElement('div');
+        aiMessage.className = 'message ai-message';
+        
+        // 从API响应中提取文本
+        let aiResponse = '抱歉，未能获取有效的回应。';
+        if (data.output && data.output.text) {
+          aiResponse = data.output.text;
+        } else if (data.error) {
+          aiResponse = `错误：${data.error.details || data.error}`;
+        }
+        
+        // 简单处理响应，查找可能的药品信息
+        const hasMedication = aiResponse.toLowerCase().includes('药') || 
+                             aiResponse.toLowerCase().includes('片') ||
+                             aiResponse.toLowerCase().includes('胶囊');
+        
+        aiMessage.innerHTML = `
+          👋 您好，我是 Dr. Care。<br/><br/>
+          ${aiResponse.replace(/\n/g, '<br/>')}
+          ${hasMedication ? '<br/><br/>💡 <strong>温馨提示：</strong>该药为慢性病用药，系统将为您生成<strong>用药计划日历</strong>和<strong>复诊提醒</strong>。' : ''}
+        `;
+        
+        chatContainer.appendChild(aiMessage);
+        
+        // 如果检测到慢性病相关的关键词，显示药品推荐
+        if (hasMedication) {
+          showSimpleMedicationRecommendation();
+        }
+      } catch (error) {
+        // 移除正在思考指示器
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) {
+          indicator.remove();
+        }
+
+        const errorMessage = document.createElement('div');
+        errorMessage.className = 'message ai-message';
+        errorMessage.textContent = `抱歉，连接AI服务时出现问题：${error.message}`;
+        chatContainer.appendChild(errorMessage);
+      }
+
+      // 滚动到底部
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // 显示简单的药品推荐（不推理，只显示购药链接）
+    function showSimpleMedicationRecommendation() {
+      const recommendationsContainer = document.getElementById('medicationRecommendations');
+      
+      const card = document.createElement('div');
+      card.className = 'medication-card';
+      card.innerHTML = `
+        <div class="card-header">
+          <strong>医生推荐用药</strong>
+          <span class="category">智能推荐</span>
+        </div>
+        <div class="card-body">
+          <p><strong>根据您的症状，医生为您推荐合适的药物</strong></p>
+        </div>
+        <button class="buy-btn" onclick="createDefaultSchedule()">点击购药</button>
+      `;
+      
+      recommendationsContainer.appendChild(card);
+    }
+
+    // 创建默认的用药和复诊日程
+    function createDefaultSchedule() {
+      // 获取当前日期作为开始日期
+      const today = new Date();
+      const startDate = formatDate(today);
+      
+      // 计算结束日期（一年后）
+      const endDate = formatDate(new Date(today.getFullYear() + 1, today.getMonth(), today.getDate()));
+      
+      // 创建每日用药日程（每天20:00）
+      const dailyMedEvent = {
+        id: 'med_daily_' + Date.now(),
+        type: 'medication',
+        title: '药品',
+        time: '20:00',
+        frequency: 'daily',
+        notes: '遵医嘱服用',
+        startDate: startDate,
+        endDate: endDate
+      };
+      
+      // 创建每月30号复诊日程
+      const appointmentEvent = {
+        id: 'apt_monthly_' + Date.now(),
+        type: 'appointment',
+        title: '复诊',
+        date: formatDate(new Date(today.getFullYear(), today.getMonth(), 30)),
+        time: '09:00',
+        notes: '定期复诊，监测病情'
+      };
+      
+      // 添加到事件列表
+      allEvents.push(dailyMedEvent, appointmentEvent);
+      saveEventsToStorage();
+      
+      // 重新渲染日历
+      renderCalendar(currentDate);
+      
+      // 提示用户
+      alert('已为您创建用药和复诊日程！可在日历中查看和编辑。');
+    }
+
+    // 启动定时提醒检查
+    function startReminderCheck() {
+      // 每分钟检查一次
+      reminderInterval = setInterval(checkReminders, 60000);
+      checkReminders(); // 立即执行一次
+    }
+
+    // 检查是否需要提醒
+    function checkReminders() {
+      const now = new Date();
+      const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const today = formatDate(now);
+      
+      // 检查今天的用药提醒
+      allEvents.forEach(event => {
+        if (event.type === 'medication' && 
+            event.frequency === 'daily' && 
+            isDateInRange(today, event.startDate, event.endDate) &&
+            event.time === currentTime) {
+          showMedicationAlert(event.title);
+        }
+      });
+    }
+
+    // 显示用药提醒
+    function showMedicationAlert(medicineName) {
+      const alertMessage = document.getElementById('alertMessage');
+      alertMessage.textContent = `是时候服用 "${medicineName}" 了！`;
+      document.getElementById('medicationAlertModal').style.display = 'flex';
+    }
+
+    // 关闭提醒弹窗
+    function dismissAlert() {
+      document.getElementById('medicationAlertModal').style.display = 'none';
+    }
+    
+    // 测试提醒功能 - 用于测试目的
+    function testReminder() {
+      const testTime = new Date();
+      testTime.setMinutes(testTime.getMinutes() + 1); // 设置1分钟后提醒
+      const testTimeString = `${String(testTime.getHours()).padStart(2, '0')}:${String(testTime.getMinutes()).padStart(2, '0')}`;
+      
+      const testEvent = {
+        id: 'test_med_' + Date.now(),
+        type: 'medication',
+        title: '测试药品',
+        time: testTimeString,
+        frequency: 'daily',
+        notes: '测试提醒功能',
+        startDate: formatDate(new Date()),
+        endDate: formatDate(new Date())
+      };
+      
+      allEvents.push(testEvent);
+      saveEventsToStorage();
+      renderCalendar(currentDate);
+      
+      alert(`已创建测试提醒：${testTimeString} 服用测试药品`);
+    }
+
+    // 处理回车键发送
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    // 初始化
+    window.onload = async function() {
+      await initCalendar();
+      
+      // 初始化时间输入控件
+      updateTimeInputControls();
+    };
+    
+    // 页面卸载时清理定时器
+    window.onbeforeunload = function() {
+      if (reminderInterval) {
+        clearInterval(reminderInterval);
+      }
+    };
+  </script>
+</body>
+</html>

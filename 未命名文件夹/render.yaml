@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: medical-calendar-app
+    env: node
+    buildCommand: "npm install"
+    startCommand: "npm start"
+    envVars:
+      - key: NODE_VERSION
+        value: 24.15.0
+      - key: QWEN_API_KEY
+        sync: false  # 需要在Render仪表板中设置

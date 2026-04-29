@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>慢病用药小管家 - AI 医生问诊演示</title>
+  <style>
+    /* 全局样式 */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background-color: #f5f5f7;
+      color: #1c1c1e;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 20px;
+      background-color: white;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    h1 {
+      text-align: center;
+      color: #007AFF;
+      margin-bottom: 30px;
+    }
+
+    /* 对话框样式 */
+    .chat-container {
+      height: 400px;
+      overflow-y: auto;
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      background-color: #f9f9fb;
+    }
+
+    .message {
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .user-message {
+      align-self: flex-end;
+      background-color: #e0e0e0;
+      padding: 12px 16px;
+      border-radius: 12px 12px 0 12px;
+      max-width: 70%;
+      word-wrap: break-word;
+    }
+
+    .ai-message {
+      align-self: flex-start;
+      background-color: #e6f4ff;
+      padding: 12px 16px;
+      border-radius: 12px 12px 12px 0;
+      max-width: 70%;
+      word-wrap: break-word;
+    }
+
+    .ai-message strong {
+      color: #007AFF;
+    }
+
+    /* 药品卡片 */
+    .medication-card {
+      border: 1px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 16px;
+      margin: 12px 0;
+      background-color: #fff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .category {
+      font-size: 12px;
+      color: #007AFF;
+      background-color: #e6f4ff;
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+
+    .card-body {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #555;
+    }
+
+    .buy-btn {
+      background-color: #007AFF;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-top: 8px;
+      width: 100%;
+    }
+
+    .buy-btn:hover {
+      background-color: #0066cc;
+    }
+    
+    .typing-indicator {
+      color: #007AFF;
+      font-style: italic;
+      padding: 10px;
+    }
+    
+    .notification {
+      background-color: #fff8e1;
+      border: 1px solid #ffd54f;
+      border-radius: 8px;
+      padding: 10px;
+      margin: 10px 0;
+      text-align: center;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>慢病用药小管家</h1>
+    
+    <div class="notification">
+      ⚠️ <strong>安全提醒</strong>：此为演示版本，实际部署时API密钥不应暴露在前端代码中
+    </div>
+
+    <!-- 对话框 -->
+    <div class="chat-container" id="chatContainer">
+      <div class="message ai-message">
+        👋 您好，我是 Dr. Care。请告诉我您的主要不适？
+      </div>
+    </div>
+
+    <!-- 用户输入框 -->
+    <div style="margin-bottom: 20px;">
+      <input type="text" id="userInput" placeholder="请输入您的症状描述..." style="width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px;" onkeypress="handleKeyPress(event)" />
+      <button onclick="sendMessage()" style="background-color: #007AFF; color: white; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; margin-top: 8px;">发送</button>
+    </div>
+
+    <!-- 药品推荐卡片 -->
+    <div id="medicationCard" style="display: none;">
+      <div class="medication-card">
+        <div class="card-header">
+          <strong>氨氯地平片</strong>
+          <span class="category">高血压</span>
+        </div>
+        <div class="card-body">
+          <p><strong>用法用量：</strong>每日一次，每次5mg，饭后服用</p>
+          <p><strong>注意事项：</strong>可能引起面部潮红、脚踝水肿，请勿饮酒</p>
+        </div>
+        <button class="buy-btn" onclick="buyMedication()">立即购买</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 发送消息
+    async function sendMessage() {
+      const userInput = document.getElementById('userInput').value.trim();
+      if (!userInput) return;
+
+      const chatContainer = document.getElementById('chatContainer');
+      
+      // 添加用户消息
+      const userMessage = document.createElement('div');
+      userMessage.className = 'message user-message';
+      userMessage.textContent = userInput;
+      chatContainer.appendChild(userMessage);
+
+      // 清空输入框
+      document.getElementById('userInput').value = '';
+
+      // 滚动到底部
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      // 显示正在思考指示器
+      const typingIndicator = document.createElement('div');
+      typingIndicator.className = 'message ai-message typing-indicator';
+      typingIndicator.id = 'typingIndicator';
+      typingIndicator.textContent = 'Dr. Care 正在思考中...';
+      chatContainer.appendChild(typingIndicator);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      try {
+        // 调用后端API
+        const response = await fetch('/api/qwen', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            prompt: `你是Dr. Care，一位专业医生。用户告诉你他们的症状：${userInput}。请根据症状给出专业的医学建议，如果涉及用药，请提供药品名称、用法用量和注意事项。如果是慢性病，建议制定用药计划和复诊提醒。`
+          })
+        });
+
+        const data = await response.json();
+
+        // 移除正在思考指示器
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) {
+          indicator.remove();
+        }
+
+        // 创建AI回复
+        const aiMessage = document.createElement('div');
+        aiMessage.className = 'message ai-message';
+        
+        // 从API响应中提取文本
+        let aiResponse = '抱歉，未能获取有效的回应。';
+        if (data.output && data.output.text) {
+          aiResponse = data.output.text;
+        } else if (data.error) {
+          aiResponse = `错误：${data.error.details || data.error}`;
+        }
+        
+        // 简单处理响应，查找可能的药品信息
+        const hasMedication = aiResponse.toLowerCase().includes('药') || 
+                             aiResponse.toLowerCase().includes('片') ||
+                             aiResponse.toLowerCase().includes('胶囊');
+        
+        aiMessage.innerHTML = `
+          👋 您好，我是 Dr. Care。<br/><br/>
+          ${aiResponse.replace(/\n/g, '<br/>')}
+          ${hasMedication ? '<br/><br/>💡 <strong>温馨提示：</strong>该药为慢性病用药，系统将为您生成<strong>用药计划日历</strong>和<strong>复诊提醒</strong>。' : ''}
+        `;
+        
+        chatContainer.appendChild(aiMessage);
+      } catch (error) {
+        // 移除正在思考指示器
+        const indicator = document.getElementById('typingIndicator');
+        if (indicator) {
+          indicator.remove();
+        }
+
+        const errorMessage = document.createElement('div');
+        errorMessage.className = 'message ai-message';
+        errorMessage.textContent = `抱歉，连接AI服务时出现问题：${error.message}`;
+        chatContainer.appendChild(errorMessage);
+      }
+
+      // 滚动到底部
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // 处理回车键发送
+    function handleKeyPress(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    // 模拟购买
+    function buyMedication() {
+      alert("已成功加入购物车！订单完成后，系统将自动为您生成用药计划日历和复诊提醒。");
+    }
+  </script>
+</body>
+</html>
